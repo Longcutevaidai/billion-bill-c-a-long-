@@ -1,103 +1,117 @@
-        price = c3.number_input("Giá bán (VNĐ)", min_value=0, step=1000, value=15000)
-        image_url = c4.text_input("Link hình ảnh (không bắt buộc)", placeholder="https://...")
-        submitted = st.form_submit_button("Thêm vào thực đơn", type="primary")
-        if submitted:
-            if not name.strip():
-                st.error("Vui lòng nhập tên món.")
-            elif price <= 0:
-                st.error("Giá món phải lớn hơn 0.")
+        st.number_input("Phí dịch vụ (đ)", min_value=0, step=1000, key="service")
+        result = totals()
+        st.markdown(f"**Tạm tính** <span style='float:right'>{money(result['subtotal'])}</span>", unsafe_allow_html=True)
+        st.markdown(f"**Giảm giá** <span style='float:right'>-{money(result['discount_amount'])}</span>", unsafe_allow_html=True)
+        st.markdown(f"**VAT** <span style='float:right'>{money(result['vat_amount'])}</span>", unsafe_allow_html=True)
+        st.markdown(f"**Phí dịch vụ** <span style='float:right'>{money(result['service'])}</span>", unsafe_allow_html=True)
+        st.markdown(f"<div style='border-top:1px solid #ddd;padding-top:12px;font-size:20px;font-weight:800;color:#a84427'>TỔNG TIỀN <span style='float:right'>{money(result['total'])}</span></div>", unsafe_allow_html=True)
+        st.text_input("Ghi chú đơn hàng", key="note", placeholder="Không hành, ít cay...")
+        st.selectbox("Phương thức thanh toán", ["Tiền mặt", "Chuyển khoản", "Thẻ ngân hàng"], key="payment")
+        st.write("")
+        btn1, btn2 = st.columns(2)
+        with btn1:
+            if st.button("🧹 Xóa giỏ", use_container_width=True):
+                st.session_state.cart = {}
+                st.rerun()
+        with btn2:
+            if st.button("💳 Thanh toán", type="primary", use_container_width=True):
+                if not st.session_state.cart:
+                    st.warning("Vui lòng chọn ít nhất một món.")
+                else:
+                    order = make_snapshot()
+                    st.session_state.orders.insert(0, order)
+                    st.session_state.order_no += 1
+                    st.session_state.last_paid = order
+                    new_order()
+                    st.success(f"Thanh toán thành công! {order['code']} · {money(order['total'])}")
+                    st.rerun()
+
+        if st.button("🖨️ In bill / Xem trước", use_container_width=True):
+            if not st.session_state.cart:
+                st.warning("Vui lòng chọn món trước khi xem hóa đơn.")
             else:
-                with get_conn() as conn:
-                    conn.execute(
-                        "INSERT INTO menu(name, category, price, image_url, active) VALUES (?, ?, ?, ?, 1)",
-                        (name.strip(), category, int(price), image_url.strip())
-                    )
-                    conn.commit()
+                st.session_state.preview_order = make_snapshot()
+                st.rerun()
+
+# -------------------- PREVIEW SCREEN --------------------
+if st.session_state.preview_order:
+    order = st.session_state.preview_order
+    st.markdown("---")
+    st.subheader("👀 Xem trước hóa đơn")
+    st.caption("Vui lòng kiểm tra kỹ thông tin trước khi xác nhận in. Bạn có thể quay lại chỉnh sửa đơn hàng.")
+    st.markdown(receipt_html(order), unsafe_allow_html=True)
+    p1, p2 = st.columns(2)
+    with p1:
+        if st.button("← Quay lại chỉnh sửa", use_container_width=True):
+            st.session_state.preview_order = None
+            st.rerun()
+    with p2:
+        if st.button("🖨️ Xác nhận in", type="primary", use_container_width=True):
+            st.session_state.show_print = True
+            st.rerun()
+    if st.session_state.get("show_print"):
+        st.info("Hóa đơn đã sẵn sàng. Nhấn nút bên dưới để mở hộp thoại in.")
+        print_component(order)
+        if st.button("Đóng màn hình xem trước"):
+            st.session_state.preview_order = None
+            st.session_state.show_print = False
+            st.rerun()
+
+# -------------------- HISTORY --------------------
+with tab_history:
+    st.subheader("Lịch sử đơn hàng đã thanh toán")
+    if not st.session_state.orders:
+        st.info("Chưa có đơn hàng nào được thanh toán.")
+    else:
+        for order in st.session_state.orders:
+            with st.expander(f"{order['code']} · {order['date']} · {money(order['total'])}"):
+                st.write(f"Bàn: {order['table'] or 'Mang đi'} | Khách: {order['customer'] or 'Khách lẻ'}")
+                for item in order["items"]:
+                    st.write(f"- {item['name']} × {item['qty']} = {money(item['price']*item['qty'])}")
+                st.write(f"Phương thức: {order['payment']}")
+                st.write(f"Ghi chú: {order['note'] or 'Không có'}")
+                if st.button("Xem / in lại bill", key=f"reprint_{order['code']}"):
+                    st.session_state.preview_order = order
+                    st.session_state.show_print = False
+                    st.rerun()
+
+# -------------------- MENU MANAGEMENT --------------------
+with tab_menu:
+    st.subheader("Quản lý thực đơn")
+    st.caption("Bạn có thể thêm món mới hoặc chỉnh sửa giá trong danh sách bên dưới.")
+    with st.form("add_dish_form", clear_on_submit=True):
+        c1, c2 = st.columns(2)
+        name = c1.text_input("Tên món")
+        category = c2.selectbox("Danh mục", ["Mì nước", "Mì trộn", "Ăn thêm", "Nước uống"])
+        c3, c4, c5 = st.columns(3)
+        price = c3.number_input("Giá tiền (đ)", min_value=0, step=1000)
+        emoji = c4.text_input("Biểu tượng", value="🍜", max_chars=5)
+        desc = c5.text_input("Mô tả ngắn")
+        submitted = st.form_submit_button("＋ Thêm món vào thực đơn")
+        if submitted:
+            if not name.strip() or price <= 0:
+                st.error("Vui lòng nhập tên món và giá lớn hơn 0.")
+            else:
+                new_id = max([d["id"] for d in st.session_state.menu], default=0) + 1
+                st.session_state.menu.append({"id": new_id, "name": name.strip(), "category": category,
+                                              "price": int(price), "emoji": emoji or "🍜", "desc": desc})
                 st.success("Đã thêm món vào thực đơn.")
                 st.rerun()
 
-    st.markdown('<div class="section-title">📋 Danh sách thực đơn</div>', unsafe_allow_html=True)
-    all_items = get_menu(active_only=False)
-    for item in all_items:
-        with st.container(border=True):
-            c1, c2, c3, c4, c5 = st.columns([2.2, 1, 1.2, 1, 0.8])
-            c1.write(f"**{item['name']}**")
-            c2.write(item["category"])
-            c3.write(money(item["price"]))
-            c4.write("Đang bán" if item["active"] else "Ngừng bán")
-            if c5.button("Sửa", key=f"edit_{item['id']}"):
-                st.session_state[f"editing_{item['id']}"] = not st.session_state.get(f"editing_{item['id']}", False)
-                st.rerun()
-        if st.session_state.get(f"editing_{item['id']}", False):
-            with st.form(f"edit_form_{item['id']}"):
-                new_name = st.text_input("Tên món", value=item["name"], key=f"n_{item['id']}")
-                new_category = st.selectbox(
-                    "Danh mục", ["Mì", "Topping", "Nước", "Khác"],
-                    index=["Mì", "Topping", "Nước", "Khác"].index(item["category"])
-                    if item["category"] in ["Mì", "Topping", "Nước", "Khác"] else 3,
-                    key=f"c_{item['id']}"
-                )
-                new_price = st.number_input("Giá", min_value=0, value=int(item["price"]), step=1000, key=f"p_{item['id']}")
-                new_image = st.text_input("Link hình ảnh", value=item["image_url"], key=f"i_{item['id']}")
-                active = st.checkbox("Đang kinh doanh", value=bool(item["active"]), key=f"a_{item['id']}")
-                save = st.form_submit_button("Lưu thay đổi")
-                if save:
-                    with get_conn() as conn:
-                        conn.execute(
-                            "UPDATE menu SET name=?, category=?, price=?, image_url=?, active=? WHERE id=?",
-                            (new_name.strip(), new_category, int(new_price), new_image.strip(), int(active), item["id"])
-                        )
-                        conn.commit()
+    for dish in st.session_state.menu:
+        with st.expander(f"{dish['emoji']} {dish['name']} · {money(dish['price'])}"):
+            with st.form(f"edit_{dish['id']}"):
+                a, b, c = st.columns(3)
+                edit_name = a.text_input("Tên món", value=dish["name"])
+                edit_price = b.number_input("Giá (đ)", min_value=0, value=int(dish["price"]), step=1000)
+                edit_emoji = c.text_input("Biểu tượng", value=dish["emoji"])
+                edit_desc = st.text_input("Mô tả", value=dish["desc"])
+                if st.form_submit_button("Lưu thay đổi"):
+                    dish.update(name=edit_name.strip(), price=int(edit_price), emoji=edit_emoji, desc=edit_desc)
                     st.success("Đã cập nhật món.")
                     st.rerun()
+            if st.button("Xóa món khỏi thực đơn", key=f"delete_dish_{dish['id']}"):
+                st.session_state.menu = [d for d in st.session_state.menu if d["id"] != dish["id"]]
+                st.rerun()
 
-# ------------------------- Invoice history -------------------------
-
-elif page == "📚 Lịch sử hóa đơn":
-    st.markdown('<div class="section-title">📚 Lịch sử thanh toán</div>', unsafe_allow_html=True)
-    with get_conn() as conn:
-        rows = conn.execute("SELECT * FROM invoices ORDER BY id DESC LIMIT 300").fetchall()
-    if not rows:
-        st.info("Chưa có hóa đơn nào được lưu.")
-    else:
-        search = st.text_input("Tìm theo mã hóa đơn hoặc tên khách")
-        filtered_rows = [
-            dict(r) for r in rows
-            if search.lower() in (r["invoice_code"] + " " + (r["customer"] or "")).lower()
-        ]
-        st.caption(f"Có {len(filtered_rows)} hóa đơn phù hợp.")
-        for row in filtered_rows:
-            with st.expander(f"{row['invoice_code']} · {row['created_at']} · {money(row['total'])}"):
-                st.write(f"**Khách:** {row['customer'] or 'Khách lẻ'}")
-                st.write(f"**Bàn:** {row['table_no'] or 'Không ghi'}")
-                st.write(f"**Thanh toán:** {row['payment']}")
-                items = json.loads(row["items_json"])
-                data = [
-                    {"Món": i["name"], "SL": i["qty"], "Đơn giá": money(i["price"]),
-                     "Thành tiền": money(i["price"] * i["qty"])}
-                    for i in items
-                ]
-                st.dataframe(data, use_container_width=True, hide_index=True)
-                st.write(f"**Tạm tính:** {money(row['subtotal'])}")
-                st.write(f"**Giảm giá:** {money(row['discount'])}")
-                st.markdown(f"### Tổng: :orange[{money(row['total'])}]")
-                invoice = {
-                    "code": row["invoice_code"], "created_at": row["created_at"],
-                    "customer": row["customer"], "table_no": row["table_no"],
-                    "payment": row["payment"], "subtotal": row["subtotal"],
-                    "discount": row["discount"], "total": row["total"], "items": items
-                }
-                st.download_button(
-                    "⬇️ Tải lại PDF",
-                    data=create_pdf(invoice),
-                    file_name=f"{row['invoice_code']}.pdf",
-                    mime="application/pdf",
-                    key=f"pdf_{row['id']}"
-                )
-
-st.markdown(
-    f"<div style='text-align:center;color:{MUTED};padding:25px 0 8px 0;font-size:12px'>"
-    "NOODLE BILL · Made with Streamlit</div>",
-    unsafe_allow_html=True,
-)
-
+st.markdown("<div style='text-align:center;color:#8a8178;font-size:12px;padding:25px'>MÌ HOUSE POS · HỆ THỐNG QUẢN LÝ ĐƠN HÀNG</div>", unsafe_allow_html=True)
