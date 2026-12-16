@@ -379,21 +379,18 @@ def money(value: int | float) -> str:
     return f"{value:,.0f} VNĐ".replace(",", ".")
 
 
-def add_to_cart(item: dict, quantity: int):
+def add_to_cart(item: dict, quantity: int, qty_key: str):
     item_id = item["id"]
-    qty = max(1, int(quantity))
     if item_id in st.session_state.cart:
-        st.session_state.cart[item_id]["quantity"] += qty
+        st.session_state.cart[item_id]["quantity"] += quantity
     else:
         st.session_state.cart[item_id] = {
             "name": item["name"],
             "price": item["price"],
-            "quantity": qty
+            "quantity": quantity
         }
-    reset_key = f"qty_reset_{item_id}"
-    st.session_state[reset_key] = st.session_state.get(reset_key, 0) + 1
-    st.toast(f"Đã thêm {qty} x {item['name']} vào giỏ hàng!")
-
+    st.session_state[qty_key] = 1
+    st.toast(f"Đã thêm {quantity} x {item['name']} vào giỏ hàng!")
 
 
 def build_restaurant_context(table_num: str, cust_name: str, pay_method: str) -> str:
@@ -546,14 +543,11 @@ with main_col:
                     key=qty_key
                 )
 
-                                if st.button(
-                    "➕ Thêm vào giỏ",
-                    key=f"add_{item['id']}",
-                    use_container_width=True
-                ):
-                    add_to_cart(item, quantity)
+                if st.button("➕ Thêm vào giỏ", key=f"add_{item['id']}", use_container_width=True):
+                    add_to_cart(item, quantity, qty_key)
                     st.rerun()
 
+                st.markdown('</div>', unsafe_allow_html=True)
 
     st.divider()
 
