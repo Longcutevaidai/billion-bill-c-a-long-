@@ -10,7 +10,7 @@ from google.genai import types
 # CẤU HÌNH WEBSITE & GEMINI
 # ==============================
 
-GEMINI_MODEL = "gemini-3.8-flash"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 st.set_page_config(
     page_title="MÌ NGON NHƯ CHỦ",
@@ -241,6 +241,16 @@ div.stButton > button:hover {
     color: #261812 !important;
 }
 
+/* Khung bao quanh chat input sáng màu đồng bộ */
+[data-testid="stChatInput"],
+[data-testid="stChatInput"] > div,
+[data-testid="stChatInput"] > div > div {
+    background-color: #FFFFFF !important;
+    color: #261812 !important;
+    border-color: #DFC7AE !important;
+    border-radius: 12px !important;
+}
+
 [data-testid="stChatInput"] textarea {
     background-color: #FFFFFF !important;
     color: #261812 !important;
@@ -250,6 +260,28 @@ div.stButton > button:hover {
 [data-testid="stChatInput"] textarea::placeholder {
     color: #8E766B !important;
     -webkit-text-fill-color: #8E766B !important;
+}
+
+[data-testid="stChatInput"] button {
+    background-color: #B33020 !important;
+    color: #FFFFFF !important;
+    border-radius: 8px !important;
+}
+
+[data-testid="stChatInput"] button svg {
+    fill: #FFFFFF !important;
+}
+
+/* Hộp cảnh báo st.warning / st.info / st.success dễ đọc trên nền sáng */
+div[data-testid="stAlert"] {
+    background-color: #FFF4D6 !important;
+    border: 1px solid #E5B84B !important;
+    border-radius: 10px !important;
+}
+
+div[data-testid="stAlert"],
+div[data-testid="stAlert"] * {
+    color: #5C3B00 !important;
 }
 
 hr {
@@ -615,7 +647,12 @@ with chat_col:
     st.markdown('<div class="section-title">🤖 Chatbot Gemini</div>', unsafe_allow_html=True)
     st.caption(f"Model: {GEMINI_MODEL}")
 
-    default_key = st.secrets.get("GEMINI_API_KEY", "") if hasattr(st, "secrets") else ""
+    default_key = ""
+    try:
+        default_key = str(st.secrets.get("GEMINI_API_KEY", ""))
+    except Exception:
+        default_key = ""
+
     gemini_api_key = st.text_input(
         "Gemini API Key",
         value=default_key,
