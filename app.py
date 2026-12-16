@@ -140,7 +140,7 @@ menu = [
         "name": "Mì cay hải sản",
         "price": 59000,
         "category": "Mì cay",
-        "image": "https://www.google.com/imgres?q=m%C3%AC%20b%C3%B2&imgurl=https%3A%2F%2Fmonngonmoingay.com%2Fwp-content%2Fuploads%2F2023%2F08%2Fmy-bo-cay-xuyen-tieu-1024x584.jpg&imgrefurl=https%3A%2F%2Fmonngonmoingay.com%2Fmi-bo-cay-xuyen-tieu%2F&docid=VnO3NTmxbta3IM&tbnid=GZxhuRPK_d6XMM&vet=12ahUKEwif3YKw1NaYAxUYiuEIHQEJHRQQnPAOegUIlgEQAA..i&w=1024&h=584&hcb=2&ved=2ahUKEwif3YKw1NaYAxUYiuEIHQEJHRQQnPAOegUIlgEQAA"
+        "image": "V"
     },
     {
         "id": 3,
