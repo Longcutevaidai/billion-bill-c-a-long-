@@ -546,10 +546,13 @@ with main_col:
                     key=qty_key
                 )
 
-                if st.button("➕ Thêm vào giỏ", key=f"add_{item['id']}", use_container_width=True):
-               if st.button("➕ Thêm vào giỏ", key=f"add_{item['id']}", use_container_width=True):
-    add_to_cart(item, quantity)
-    st.rerun()
+                                if st.button(
+                    "➕ Thêm vào giỏ",
+                    key=f"add_{item['id']}",
+                    use_container_width=True
+                ):
+                    add_to_cart(item, quantity)
+                    st.rerun()
 
 
     st.divider()
