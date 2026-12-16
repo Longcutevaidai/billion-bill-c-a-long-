@@ -379,18 +379,20 @@ def money(value: int | float) -> str:
     return f"{value:,.0f} VNĐ".replace(",", ".")
 
 
-def add_to_cart(item: dict, quantity: int, qty_key: str):
+def add_to_cart(item: dict, quantity: int):
     item_id = item["id"]
+    qty = max(1, int(quantity))
     if item_id in st.session_state.cart:
-        st.session_state.cart[item_id]["quantity"] += quantity
+        st.session_state.cart[item_id]["quantity"] += qty
     else:
         st.session_state.cart[item_id] = {
             "name": item["name"],
             "price": item["price"],
-            "quantity": quantity
+            "quantity": qty
         }
-    st.session_state[qty_key] = 1
-    st.toast(f"Đã thêm {quantity} x {item['name']} vào giỏ hàng!")
+    reset_key = f"qty_reset_{item_id}"
+    st.session_state[reset_key] = st.session_state.get(reset_key, 0) + 1
+    st.toast(f"Đã thêm {qty} x {item['name']} vào giỏ hàng!")
 
 
 def build_restaurant_context(table_num: str, cust_name: str, pay_method: str) -> str:
@@ -533,7 +535,11 @@ with main_col:
                     unsafe_allow_html=True
                 )
 
-                qty_key = f"qty_{item['id']}"
+                reset_key = f"qty_reset_{item['id']}"
+                if reset_key not in st.session_state:
+                    st.session_state[reset_key] = 0
+
+                qty_key = f"qty_{item['id']}_{st.session_state[reset_key]}"
                 quantity = st.number_input(
                     "Số lượng",
                     min_value=1,
@@ -544,7 +550,7 @@ with main_col:
                 )
 
                 if st.button("➕ Thêm vào giỏ", key=f"add_{item['id']}", use_container_width=True):
-                    add_to_cart(item, quantity, qty_key)
+                    add_to_cart(item, quantity)
                     st.rerun()
 
                 st.markdown('</div>', unsafe_allow_html=True)
@@ -793,59 +799,4 @@ if st.session_state.receipt:
             .no-print {{ display: none; }}
             .print-only {{ display: block; }}
             h2, p.p-center {{ text-align: center; }}
-            table {{ width: 100%; border-collapse: collapse; }}
-            th, td {{ border-bottom: 1px solid #ddd; padding: 9px 5px; text-align: left; }}
-            th {{ background: #f5eee7; }}
-            .sum {{ text-align: right; font-size: 21px; font-weight: bold; }}
-        }}
-    </style>
-    </head>
-    <body>
-        <div class="center no-print">
-            <button onclick="window.print()">🖨️ IN HÓA ĐƠN</button>
-        </div>
-        <div class="print-only">
-            <h2>🍜 MÌ NGON NHƯ CHỦ</h2>
-            <p class="p-center">HÓA ĐƠN THANH TOÁN</p>
-            <hr>
-            <p>Mã hóa đơn: {html.escape(receipt['code'])}</p>
-            <p>Ngày giờ: {html.escape(receipt['time'])}</p>
-            <p>Khách hàng: {html.escape(receipt['customer'])}</p>
-            <p>Bàn: {html.escape(receipt['table'])}</p>
-            <p>Thanh toán: {html.escape(receipt['payment'])}</p>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Tên món</th>
-                        <th>Đơn giá</th>
-                        <th>SL</th>
-                        <th>Thành tiền</th>
-                    </tr>
-                </thead>
-                <tbody>{rows}</tbody>
-            </table>
-            <p class="sum">Tổng cộng: {money(receipt['total'])}</p>
-            <hr>
-            <p class="p-center">Cảm ơn quý khách và hẹn gặp lại!</p>
-        </div>
-    </body>
-    </html>
-    """
-
-    components.html(print_html, height=70, scrolling=False)
-
-    if st.button("➕ TẠO ĐƠN HÀNG MỚI", use_container_width=True):
-        st.session_state.receipt = None
-        st.rerun()
-
-# ==============================
-# FOOTER
-# ==============================
-
-st.divider()
-
-st.markdown("""
-<div style="text-align:center;color:#6E554A;padding:15px;font-weight:500;">
-    © 2026 MÌ NGON NHƯ CHỦ | HỆ THỐNG QUẢN LÝ NHÀ HÀNG
-</div>
-""", unsafe_allow_html=True)
+            
