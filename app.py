@@ -19,7 +19,7 @@ st.set_page_config(
 )
 
 # ==============================
-# CSS GIAO DIỆN
+# CSS GIAO DIỆN HÀI HÒA & DỄ ĐỌC
 # ==============================
 
 st.markdown("""
@@ -28,94 +28,232 @@ st.markdown("""
 
 html, body, [class*="css"] {
     font-family: 'Be Vietnam Pro', sans-serif;
+    color: #261812;
 }
 
 .stApp {
     background-color: #FFF9F0;
+    color: #261812;
 }
 
+/* Header */
 .main-title {
-    background: linear-gradient(120deg, #A83224, #E85D35);
-    padding: 28px;
+    background: linear-gradient(120deg, #9E2A1C, #D9532F);
+    padding: 28px 24px;
     border-radius: 18px;
-    color: white;
+    color: #FFFFFF;
     text-align: center;
-    margin-bottom: 25px;
+    margin-bottom: 24px;
+    box-shadow: 0 8px 22px rgba(158, 42, 28, 0.16);
 }
 
 .main-title h1 {
-    font-size: 38px;
+    font-size: 36px;
     font-weight: 800;
-    margin: 0;
+    margin: 0 0 6px 0;
+    color: #FFFFFF !important;
 }
 
 .main-title p {
     font-size: 15px;
-    margin-bottom: 0;
+    margin: 2px 0;
+    color: #FFF4EC !important;
 }
 
+/* Tiêu đề từng khu vực */
 .section-title {
-    color: #A83224;
-    font-size: 25px;
+    color: #9E2A1C !important;
+    font-size: 24px;
     font-weight: 800;
-    margin-top: 15px;
+    margin-top: 12px;
+    margin-bottom: 12px;
 }
 
+/* Nhãn & văn bản chung */
+label, .stMarkdown, .stMarkdown p, .stMarkdown span, .stMarkdown li {
+    color: #261812 !important;
+}
+
+.stCaption, [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] * {
+    color: #6B5247 !important;
+    font-weight: 500;
+}
+
+/* Ô nhập liệu, selectbox, number_input */
+div[data-baseweb="select"] > div,
+div[data-baseweb="input"] > div,
+div[data-testid="stNumberInput"] input {
+    background-color: #FFFFFF !important;
+    color: #261812 !important;
+    border-color: #DFC7AE !important;
+    border-radius: 10px !important;
+}
+
+div[data-baseweb="select"] span,
+div[data-baseweb="input"] input,
+div[data-testid="stNumberInput"] input {
+    color: #261812 !important;
+    -webkit-text-fill-color: #261812 !important;
+}
+
+div[data-baseweb="input"] input::placeholder {
+    color: #8E766B !important;
+    -webkit-text-fill-color: #8E766B !important;
+}
+
+/* Nút +/- của number_input */
+div[data-testid="stNumberInput"] button {
+    background-color: #F7ECE0 !important;
+    color: #261812 !important;
+    border-color: #DFC7AE !important;
+}
+
+div[data-testid="stNumberInput"] button svg {
+    fill: #261812 !important;
+}
+
+/* Dropdown menu */
+ul[role="listbox"] {
+    background-color: #FFFFFF !important;
+    color: #261812 !important;
+}
+
+ul[role="listbox"] li {
+    color: #261812 !important;
+}
+
+ul[role="listbox"] li:hover {
+    background-color: #FDECE2 !important;
+}
+
+/* Nút bấm chính */
 div.stButton > button {
-    background-color: #B73525;
-    color: white;
+    background-color: #B33020;
+    color: #FFFFFF !important;
     border-radius: 10px;
     border: none;
     font-weight: 700;
     min-height: 42px;
+    transition: background-color 0.2s ease;
+}
+
+div.stButton > button *,
+div.stButton > button p,
+div.stButton > button span {
+    color: #FFFFFF !important;
 }
 
 div.stButton > button:hover {
-    background-color: #87251B;
-    color: white;
+    background-color: #851F14;
+    color: #FFFFFF !important;
 }
 
+/* Thẻ món ăn */
 .menu-card {
-    background: white;
+    background: #FFFFFF;
     border-radius: 14px;
-    padding: 12px;
-    border: 1px solid #F0DDC8;
-    margin-bottom: 10px;
+    padding: 14px;
+    border: 1px solid #EAD6C0;
+    margin-bottom: 14px;
+    box-shadow: 0 4px 12px rgba(66, 35, 18, 0.05);
+}
+
+.dish-name {
+    color: #261812 !important;
+    font-size: 18px;
+    font-weight: 700;
+    margin-top: 8px;
+    margin-bottom: 2px;
+}
+
+.dish-category {
+    color: #6E554A !important;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 6px;
 }
 
 .price {
-    color: #B73525;
+    color: #B33020 !important;
     font-size: 20px;
     font-weight: 800;
+    margin-bottom: 8px;
 }
 
+/* Khung tổng tiền */
 .total {
-    background: #A83224;
-    color: white;
+    background: linear-gradient(120deg, #9E2A1C, #C43B28);
+    color: #FFFFFF;
     padding: 20px;
     border-radius: 14px;
     text-align: center;
+    box-shadow: 0 6px 16px rgba(158, 42, 28, 0.15);
+}
+
+.total p {
+    margin: 0 0 4px 0;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    color: #FFEAE2 !important;
 }
 
 .total h2 {
     margin: 0;
+    font-size: 30px;
+    font-weight: 800;
+    color: #FFFFFF !important;
 }
 
+/* Hóa đơn */
 .receipt {
-    background: white;
-    padding: 25px;
-    border: 2px dashed #B73525;
-    border-radius: 12px;
-    color: #333;
+    background: #FFFFFF;
+    padding: 24px;
+    border: 2px dashed #B33020;
+    border-radius: 14px;
+    color: #261812;
 }
 
 .receipt h2 {
     text-align: center;
-    color: #A83224;
+    color: #9E2A1C !important;
+    margin-top: 0;
+}
+
+.receipt p {
+    color: #261812 !important;
+    margin: 6px 0;
+}
+
+/* Khu vực chat */
+[data-testid="stChatMessage"] {
+    background-color: #FFFFFF !important;
+    border: 1px solid #EAD6C0 !important;
+    border-radius: 12px !important;
+    padding: 10px 14px !important;
+    margin-bottom: 8px !important;
+}
+
+[data-testid="stChatMessageContent"],
+[data-testid="stChatMessageContent"] p,
+[data-testid="stChatMessageContent"] li,
+[data-testid="stChatMessageContent"] strong {
+    color: #261812 !important;
+}
+
+[data-testid="stChatInput"] textarea {
+    background-color: #FFFFFF !important;
+    color: #261812 !important;
+    -webkit-text-fill-color: #261812 !important;
+}
+
+[data-testid="stChatInput"] textarea::placeholder {
+    color: #8E766B !important;
+    -webkit-text-fill-color: #8E766B !important;
 }
 
 hr {
-    border-color: #E8D7C6;
+    border-color: #E5D1BC;
 }
 </style>
 """, unsafe_allow_html=True)
@@ -354,9 +492,14 @@ with main_col:
             with col:
                 st.markdown('<div class="menu-card">', unsafe_allow_html=True)
                 st.image(item["image"], use_container_width=True)
-                st.markdown(f"**{item['name']}**")
-                st.caption(item["category"])
-                st.markdown(f'<div class="price">{money(item["price"])}</div>', unsafe_allow_html=True)
+                st.markdown(
+                    f"""
+                    <div class="dish-name">{html.escape(item['name'])}</div>
+                    <div class="dish-category">{html.escape(item['category'])}</div>
+                    <div class="price">{money(item['price'])}</div>
+                    """,
+                    unsafe_allow_html=True
+                )
 
                 qty_key = f"qty_{item['id']}"
                 quantity = st.number_input(
@@ -470,7 +613,7 @@ with main_col:
 
 with chat_col:
     st.markdown('<div class="section-title">🤖 Chatbot Gemini</div>', unsafe_allow_html=True)
-    st.caption(f"Model: `{GEMINI_MODEL}`")
+    st.caption(f"Model: {GEMINI_MODEL}")
 
     default_key = st.secrets.get("GEMINI_API_KEY", "") if hasattr(st, "secrets") else ""
     gemini_api_key = st.text_input(
@@ -573,7 +716,7 @@ if st.session_state.receipt:
     )
 
     st.markdown("""
-    <div style="text-align:center; padding:15px;">
+    <div style="text-align:center; padding:15px; color:#261812;">
         <b>Cảm ơn quý khách đã ghé MÌ NGON NHƯ CHỦ!</b><br>
         Hẹn gặp lại quý khách ❤️
     </div>
@@ -601,7 +744,7 @@ if st.session_state.receipt:
         .center {{ text-align: center; }}
         button {{
             padding: 12px 24px;
-            background: #A83224;
+            background: #B33020;
             color: white;
             border: 0;
             border-radius: 8px;
@@ -665,7 +808,7 @@ if st.session_state.receipt:
 st.divider()
 
 st.markdown("""
-<div style="text-align:center;color:#997D68;padding:15px;">
+<div style="text-align:center;color:#6E554A;padding:15px;font-weight:500;">
     © 2026 MÌ NGON NHƯ CHỦ | HỆ THỐNG QUẢN LÝ NHÀ HÀNG
 </div>
 """, unsafe_allow_html=True)
