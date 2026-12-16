@@ -140,49 +140,49 @@ menu = [
         "name": "Mì cay hải sản",
         "price": 59000,
         "category": "Mì cay",
-        "image": "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=700"
+        "image": "https://www.google.com/imgres?q=m%C3%AC%20b%C3%B2&imgurl=https%3A%2F%2Fmonngonmoingay.com%2Fwp-content%2Fuploads%2F2023%2F08%2Fmy-bo-cay-xuyen-tieu-1024x584.jpg&imgrefurl=https%3A%2F%2Fmonngonmoingay.com%2Fmi-bo-cay-xuyen-tieu%2F&docid=VnO3NTmxbta3IM&tbnid=GZxhuRPK_d6XMM&vet=12ahUKEwif3YKw1NaYAxUYiuEIHQEJHRQQnPAOegUIlgEQAA..i&w=1024&h=584&hcb=2&ved=2ahUKEwif3YKw1NaYAxUYiuEIHQEJHRQQnPAOegUIlgEQAA"
     },
     {
         "id": 3,
         "name": "Mì ramen Nhật Bản",
         "price": 75000,
         "category": "Mì nước",
-        "image": "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=700"
+        "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSgu78wNzNjzdDu4XaIxzbAyfuRkCwmjGIZ_kyNXPLeQA&s=10https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSgu78wNzNjzdDu4XaIxzbAyfuRkCwmjGIZ_kyNXPLeQA&s=10"
     },
     {
         "id": 4,
         "name": "Mì trộn bò",
         "price": 55000,
         "category": "Mì trộn",
-        "image": "https://images.unsplash.com/photo-1612929633738-8fe44f7ec841?w=700"
+        "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTpXuLS4V_RmFdmU8qeSIFzQePSjnxEgFgbUaI257Dgxg&s=10"
     },
     {
         "id": 5,
         "name": "Mì xào hải sản",
         "price": 60000,
         "category": "Mì xào",
-        "image": "https://images.unsplash.com/photo-1585032226651-759b368d7246?w=700"
+        "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSx3_C1eqVggJiPsNPOawgsMI4feDa-QYUYqlcjrEyYWoraNyi5PxVKDuPp&s=10"
     },
     {
         "id": 6,
         "name": "Mì bò viên",
         "price": 45000,
         "category": "Mì nước",
-        "image": "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=700"
+        "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSggtO-qF3LY802PPIQH6k9lTtVAhz0y5p6lwmiTTuGmQ&s=10"
     },
     {
         "id": 7,
         "name": "Trà đào",
         "price": 25000,
         "category": "Đồ uống",
-        "image": "https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=700"
+        "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ0AJQixeU83XJOTJ5vHtEcH3eBgNwCjq0FnI4CP9CLCw&s=10"
     },
     {
         "id": 8,
         "name": "Nước suối",
         "price": 15000,
         "category": "Đồ uống",
-        "image": "https://images.unsplash.com/photo-1560023907-5f339617ea30?w=700"
+        "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR7rGJvXSUgcDGa68YTKQuiAhvkNwadCK2_Kc927UpArQ&s=10"
     }
 ]
 
