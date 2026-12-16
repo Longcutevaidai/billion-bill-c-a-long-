@@ -140,7 +140,7 @@ menu = [
         "name": "Mì cay hải sản",
         "price": 59000,
         "category": "Mì cay",
-        "image": "V"
+        "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR8WZ1WRxPaOez5HcnYdc1TjIa5mVJF0uT6whhsTqk3Gw&s=10"
     },
     {
         "id": 3,
