@@ -379,20 +379,18 @@ def money(value: int | float) -> str:
     return f"{value:,.0f} VNĐ".replace(",", ".")
 
 
-def add_to_cart(item: dict, quantity: int):
+def add_to_cart(item: dict, quantity: int, qty_key: str):
     item_id = item["id"]
-    qty = max(1, int(quantity))
     if item_id in st.session_state.cart:
-        st.session_state.cart[item_id]["quantity"] += qty
+        st.session_state.cart[item_id]["quantity"] += quantity
     else:
         st.session_state.cart[item_id] = {
             "name": item["name"],
             "price": item["price"],
-            "quantity": qty
+            "quantity": quantity
         }
-    reset_key = f"qty_reset_{item_id}"
-    st.session_state[reset_key] = st.session_state.get(reset_key, 0) + 1
-    st.toast(f"Đã thêm {qty} x {item['name']} vào giỏ hàng!")
+    st.session_state[qty_key] = 1
+    st.toast(f"Đã thêm {quantity} x {item['name']} vào giỏ hàng!")
 
 
 def build_restaurant_context(table_num: str, cust_name: str, pay_method: str) -> str:
@@ -535,11 +533,7 @@ with main_col:
                     unsafe_allow_html=True
                 )
 
-                reset_key = f"qty_reset_{item['id']}"
-                if reset_key not in st.session_state:
-                    st.session_state[reset_key] = 0
-
-                qty_key = f"qty_{item['id']}_{st.session_state[reset_key]}"
+                qty_key = f"qty_{item['id']}"
                 quantity = st.number_input(
                     "Số lượng",
                     min_value=1,
@@ -550,7 +544,7 @@ with main_col:
                 )
 
                 if st.button("➕ Thêm vào giỏ", key=f"add_{item['id']}", use_container_width=True):
-                    add_to_cart(item, quantity)
+                    add_to_cart(item, quantity, qty_key)
                     st.rerun()
 
                 st.markdown('</div>', unsafe_allow_html=True)
@@ -579,4 +573,279 @@ with main_col:
                 st.write(money(item["price"]))
 
             with col3:
-                new_quantity =
+                new_quantity = st.number_input(
+                    "SL",
+                    min_value=1,
+                    max_value=50,
+                    value=item["quantity"],
+                    key=f"cart_qty_{item_id}"
+                )
+                st.session_state.cart[item_id]["quantity"] = new_quantity
+
+            with col4:
+                if st.button("🗑️", key=f"delete_{item_id}"):
+                    del st.session_state.cart[item_id]
+                    st.rerun()
+
+            item_total = item["price"] * st.session_state.cart[item_id]["quantity"]
+            subtotal += item_total
+            st.caption(f"Thành tiền: {money(item_total)}")
+            st.divider()
+
+        st.markdown(
+            f"""
+            <div class="total">
+                <p>TỔNG THANH TOÁN</p>
+                <h2>{money(subtotal)}</h2>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+
+        st.write("")
+        pay_col, clear_col = st.columns(2)
+
+        with pay_col:
+            checkout = st.button("💳 THANH TOÁN", use_container_width=True)
+
+        with clear_col:
+            clear_cart = st.button("❌ XÓA GIỎ HÀNG", use_container_width=True)
+
+        if clear_cart:
+            st.session_state.cart = {}
+            st.rerun()
+
+        if checkout:
+            receipt_items = [
+                {
+                    "name": item["name"],
+                    "price": item["price"],
+                    "quantity": item["quantity"],
+                    "total": item["price"] * item["quantity"]
+                }
+                for item in st.session_state.cart.values()
+            ]
+            total = sum(item["total"] for item in receipt_items)
+            now = datetime.now()
+
+            receipt_data = {
+                "items": receipt_items,
+                "total": total,
+                "table": table_number,
+                "customer": customer_name.strip() or "Khách lẻ",
+                "payment": payment_method,
+                "time": now.strftime("%d/%m/%Y %H:%M:%S"),
+                "code": now.strftime("MNC%Y%m%d%H%M%S")
+            }
+
+            st.session_state.receipt = receipt_data
+            st.session_state.orders.append(receipt_data)
+            st.session_state.cart = {}
+            st.rerun()
+
+with chat_col:
+    st.markdown('<div class="section-title">🤖 Chatbot Gemini</div>', unsafe_allow_html=True)
+    st.caption(f"Model: {GEMINI_MODEL}")
+
+    default_key = ""
+    try:
+        default_key = str(st.secrets.get("GEMINI_API_KEY", ""))
+    except Exception:
+        default_key = ""
+
+    gemini_api_key = st.text_input(
+        "Gemini API Key",
+        value=default_key,
+        type="password",
+        placeholder="Nhập Gemini API key...",
+        help="Có thể cấu hình sẵn GEMINI_API_KEY trong .streamlit/secrets.toml"
+    )
+
+    if st.button("🧹 Xóa đoạn chat", use_container_width=True):
+        st.session_state.chat_messages = [
+            {
+                "role": "assistant",
+                "content": "Đã làm mới cuộc trò chuyện. Bạn cần hỗ trợ gì thêm?"
+            }
+        ]
+        st.rerun()
+
+    chat_box = st.container(height=420)
+    with chat_box:
+        for msg in st.session_state.chat_messages:
+            with st.chat_message(msg["role"]):
+                st.markdown(msg["content"])
+
+    user_prompt = st.chat_input("Hỏi về thực đơn, gợi ý món, giỏ hàng...")
+
+    if user_prompt:
+        if not gemini_api_key.strip():
+            st.warning("Vui lòng nhập Gemini API key trước khi gửi tin nhắn.")
+        else:
+            st.session_state.chat_messages.append({"role": "user", "content": user_prompt})
+            system_ctx = build_restaurant_context(table_number, customer_name, payment_method)
+
+            with chat_box:
+                with st.chat_message("user"):
+                    st.markdown(user_prompt)
+                with st.chat_message("assistant"):
+                    with st.spinner("Gemini đang phản hồi..."):
+                        try:
+                            reply_text = ask_gemini_chatbot(
+                                user_prompt,
+                                gemini_api_key,
+                                system_ctx
+                            )
+                        except Exception as exc:
+                            reply_text = f"Lỗi khi gọi Gemini API: {exc}"
+                    st.markdown(reply_text)
+
+            st.session_state.chat_messages.append({"role": "assistant", "content": reply_text})
+            st.rerun()
+
+# ==============================
+# HÓA ĐƠN THANH TOÁN
+# ==============================
+
+if st.session_state.receipt:
+    receipt = st.session_state.receipt
+    st.divider()
+    st.markdown('<div class="section-title">🧾 HÓA ĐƠN THANH TOÁN</div>', unsafe_allow_html=True)
+    st.success("Thanh toán thành công! Đây là hóa đơn để kiểm tra.")
+
+    st.markdown(
+        f"""
+        <div class="receipt">
+            <h2>🍜 MÌ NGON NHƯ CHỦ</h2>
+            <p style="text-align:center">HÓA ĐƠN THANH TOÁN</p>
+            <hr>
+            <p><b>Mã hóa đơn:</b> {html.escape(receipt['code'])}</p>
+            <p><b>Thời gian:</b> {html.escape(receipt['time'])}</p>
+            <p><b>Khách hàng:</b> {html.escape(receipt['customer'])}</p>
+            <p><b>Bàn:</b> {html.escape(receipt['table'])}</p>
+            <p><b>Thanh toán:</b> {html.escape(receipt['payment'])}</p>
+            <hr>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    bill_df = pd.DataFrame([
+        {
+            "Tên món": item["name"],
+            "Đơn giá": money(item["price"]),
+            "Số lượng": item["quantity"],
+            "Thành tiền": money(item["total"])
+        }
+        for item in receipt["items"]
+    ])
+
+    st.dataframe(bill_df, use_container_width=True, hide_index=True)
+
+    st.markdown(
+        f"""
+        <div class="total">
+            <p>TỔNG CỘNG</p>
+            <h2>{money(receipt['total'])}</h2>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    st.markdown("""
+    <div style="text-align:center; padding:15px; color:#261812;">
+        <b>Cảm ơn quý khách đã ghé MÌ NGON NHƯ CHỦ!</b><br>
+        Hẹn gặp lại quý khách ❤️
+    </div>
+    """, unsafe_allow_html=True)
+
+    rows = "".join(
+        f"""
+        <tr>
+            <td>{html.escape(item['name'])}</td>
+            <td>{money(item['price'])}</td>
+            <td>{item['quantity']}</td>
+            <td>{money(item['total'])}</td>
+        </tr>
+        """
+        for item in receipt["items"]
+    )
+
+    print_html = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+    <meta charset="UTF-8">
+    <style>
+        body {{ font-family: Arial, sans-serif; padding: 12px 20px; color: #222; margin: 0; }}
+        .center {{ text-align: center; }}
+        button {{
+            padding: 12px 24px;
+            background: #B33020;
+            color: white;
+            border: 0;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+        }}
+        .print-only {{ display: none; }}
+        @media print {{
+            .no-print {{ display: none; }}
+            .print-only {{ display: block; }}
+            h2, p.p-center {{ text-align: center; }}
+            table {{ width: 100%; border-collapse: collapse; }}
+            th, td {{ border-bottom: 1px solid #ddd; padding: 9px 5px; text-align: left; }}
+            th {{ background: #f5eee7; }}
+            .sum {{ text-align: right; font-size: 21px; font-weight: bold; }}
+        }}
+    </style>
+    </head>
+    <body>
+        <div class="center no-print">
+            <button onclick="window.print()">🖨️ IN HÓA ĐƠN</button>
+        </div>
+        <div class="print-only">
+            <h2>🍜 MÌ NGON NHƯ CHỦ</h2>
+            <p class="p-center">HÓA ĐƠN THANH TOÁN</p>
+            <hr>
+            <p>Mã hóa đơn: {html.escape(receipt['code'])}</p>
+            <p>Ngày giờ: {html.escape(receipt['time'])}</p>
+            <p>Khách hàng: {html.escape(receipt['customer'])}</p>
+            <p>Bàn: {html.escape(receipt['table'])}</p>
+            <p>Thanh toán: {html.escape(receipt['payment'])}</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Tên món</th>
+                        <th>Đơn giá</th>
+                        <th>SL</th>
+                        <th>Thành tiền</th>
+                    </tr>
+                </thead>
+                <tbody>{rows}</tbody>
+            </table>
+            <p class="sum">Tổng cộng: {money(receipt['total'])}</p>
+            <hr>
+            <p class="p-center">Cảm ơn quý khách và hẹn gặp lại!</p>
+        </div>
+    </body>
+    </html>
+    """
+
+    components.html(print_html, height=70, scrolling=False)
+
+    if st.button("➕ TẠO ĐƠN HÀNG MỚI", use_container_width=True):
+        st.session_state.receipt = None
+        st.rerun()
+
+# ==============================
+# FOOTER
+# ==============================
+
+st.divider()
+
+st.markdown("""
+<div style="text-align:center;color:#6E554A;padding:15px;font-weight:500;">
+    © 2026 MÌ NGON NHƯ CHỦ | HỆ THỐNG QUẢN LÝ NHÀ HÀNG
+</div>
+""", unsafe_allow_html=True)
