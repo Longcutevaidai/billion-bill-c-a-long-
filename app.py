@@ -1,16 +1,107 @@
 import html
+import os
 from datetime import datetime
 import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
 from google import genai
 from google.genai import types
+from supabase import create_client, Client
 
 # ==============================
 # CẤU HÌNH WEBSITE & GEMINI
 # ==============================
 
 GEMINI_MODEL = "gemini-3.5-flash-lite"
+
+
+# ==============================
+# CẤU HÌNH & HÀM KẾT NỐI SUPABASE
+# ==============================
+
+SUPABASE_TABLE = "orders"
+
+
+def get_secret_value(name: str, default: str = "") -> str:
+    """Đọc cấu hình từ Streamlit secrets hoặc biến môi trường."""
+    try:
+        value = st.secrets.get(name, default)
+        if value:
+            return str(value).strip()
+    except Exception:
+        pass
+    return os.getenv(name, default).strip()
+
+
+@st.cache_resource
+def get_supabase_client() -> Client | None:
+    """Tạo kết nối Supabase. Kết quả được cache trong phiên chạy ứng dụng."""
+    supabase_url = get_secret_value("SUPABASE_URL")
+    # Ưu tiên service role key vì ứng dụng Streamlit thực hiện thao tác DB ở phía server.
+    # Tuyệt đối không đưa key này vào giao diện hoặc mã JavaScript phía trình duyệt.
+    supabase_key = (
+        get_secret_value("SUPABASE_SERVICE_ROLE_KEY")
+        or get_secret_value("SUPABASE_KEY")
+    )
+
+    if not supabase_url or not supabase_key:
+        return None
+
+    try:
+        return create_client(supabase_url, supabase_key)
+    except Exception as exc:
+        st.error(f"Không thể khởi tạo kết nối Supabase: {exc}")
+        return None
+
+
+def save_order_to_supabase(order: dict) -> tuple[bool, str]:
+    """Lưu một hóa đơn vào bảng orders trên Supabase."""
+    client = get_supabase_client()
+    if client is None:
+        return False, (
+            "Chưa cấu hình Supabase. Vui lòng khai báo SUPABASE_URL và "
+            "SUPABASE_SERVICE_ROLE_KEY trong .streamlit/secrets.toml."
+        )
+
+    payload = {
+        "order_code": order["code"],
+        "table_number": order["table"],
+        "customer_name": order["customer"],
+        "payment_method": order["payment"],
+        "items": order["items"],
+        "total": int(order["total"]),
+        "order_time": order["time"],
+    }
+
+    try:
+        client.table(SUPABASE_TABLE).insert(payload).execute()
+        return True, "Đã lưu hóa đơn lên Supabase thành công."
+    except Exception as exc:
+        return False, f"Không thể lưu hóa đơn lên Supabase: {exc}"
+
+
+def get_order_history(limit: int = 100) -> tuple[list[dict], str | None]:
+    """Lấy lịch sử đơn hàng mới nhất từ Supabase."""
+    client = get_supabase_client()
+    if client is None:
+        return [], "Chưa cấu hình kết nối Supabase."
+
+    try:
+        response = (
+            client.table(SUPABASE_TABLE)
+            .select(
+                "order_code, table_number, customer_name, payment_method, "
+                "items, total, order_time, created_at"
+            )
+            .order("created_at", desc=True)
+            .limit(limit)
+            .execute()
+        )
+        return response.data or [], None
+    except Exception as exc:
+        return [], f"Không thể tải lịch sử đơn hàng: {exc}"
+
+
 
 st.set_page_config(
     page_title="MÌ NGON NHƯ CHỦ",
@@ -678,6 +769,17 @@ st.markdown("""
 
 st.markdown('<div class="section-title">📋 Thông tin đơn hàng</div>', unsafe_allow_html=True)
 
+
+supabase_client = get_supabase_client()
+if supabase_client is not None:
+    st.success("☁️ Supabase đã kết nối – hóa đơn sẽ được lưu trực tuyến.")
+else:
+    st.warning(
+        "⚠️ Supabase chưa được cấu hình. Hãy thêm SUPABASE_URL và "
+        "SUPABASE_SERVICE_ROLE_KEY vào secrets để bật chức năng lưu đơn hàng."
+    )
+
+
 c1, c2, c3 = st.columns(3)
 
 with c1:
@@ -894,33 +996,48 @@ with main_col:
             st.rerun()
 
         if checkout:
-            receipt_items = [
-                {
-                    "name": entry["name"],
-                    "options": format_option_summary(entry),
-                    "price": entry["unit_price"],
-                    "quantity": entry["quantity"],
-                    "total": entry["unit_price"] * entry["quantity"]
+            if get_supabase_client() is None:
+                st.error(
+                    "Chưa thể thanh toán vì ứng dụng chưa kết nối Supabase. "
+                    "Vui lòng cấu hình thông tin kết nối rồi thử lại."
+                )
+            else:
+                receipt_items = [
+                    {
+                        "name": entry["name"],
+                        "options": format_option_summary(entry),
+                        "price": entry["unit_price"],
+                        "quantity": entry["quantity"],
+                        "total": entry["unit_price"] * entry["quantity"]
+                    }
+                    for entry in st.session_state.cart
+                ]
+                total = sum(item["total"] for item in receipt_items)
+                now = datetime.now()
+
+                receipt_data = {
+                    "items": receipt_items,
+                    "total": total,
+                    "table": table_number,
+                    "customer": customer_name.strip() or "Khách lẻ",
+                    "payment": payment_method,
+                    "time": now.strftime("%d/%m/%Y %H:%M:%S"),
+                    "code": now.strftime("MNC%Y%m%d%H%M%S")
                 }
-                for entry in st.session_state.cart
-            ]
-            total = sum(item["total"] for item in receipt_items)
-            now = datetime.now()
 
-            receipt_data = {
-                "items": receipt_items,
-                "total": total,
-                "table": table_number,
-                "customer": customer_name.strip() or "Khách lẻ",
-                "payment": payment_method,
-                "time": now.strftime("%d/%m/%Y %H:%M:%S"),
-                "code": now.strftime("MNC%Y%m%d%H%M%S")
-            }
-
-            st.session_state.receipt = receipt_data
-            st.session_state.orders.append(receipt_data)
-            st.session_state.cart = []
-            st.rerun()
+                saved, save_message = save_order_to_supabase(receipt_data)
+                if saved:
+                    st.session_state.receipt = receipt_data
+                    st.session_state.orders.append(receipt_data)
+                    st.session_state.cart = []
+                    st.success(save_message)
+                    st.rerun()
+                else:
+                    st.error(save_message)
+                    st.warning(
+                        "Giỏ hàng vẫn được giữ nguyên. Bạn có thể thử thanh toán lại "
+                        "sau khi kiểm tra kết nối Supabase."
+                    )
 
 with chat_col:
     st.markdown('<div class="section-title">🤖 Chatbot Gemini</div>', unsafe_allow_html=True)
@@ -1119,6 +1236,77 @@ if st.session_state.receipt:
         st.rerun()
 
 # ==============================
+# ==============================
+# LỊCH SỬ ĐƠN HÀNG TỪ SUPABASE
+# ==============================
+
+st.divider()
+st.markdown('<div class="section-title">📚 Lịch sử đơn hàng đã lưu</div>', unsafe_allow_html=True)
+
+if st.button("🔄 Tải lại lịch sử đơn hàng", key="refresh_supabase_history"):
+    history_data, history_error = get_order_history()
+    st.session_state.supabase_order_history = history_data
+    st.session_state.supabase_order_history_error = history_error
+
+if "supabase_order_history" not in st.session_state:
+    history_data, history_error = get_order_history()
+    st.session_state.supabase_order_history = history_data
+    st.session_state.supabase_order_history_error = history_error
+
+history_data = st.session_state.get("supabase_order_history", [])
+history_error = st.session_state.get("supabase_order_history_error")
+
+if history_error:
+    st.info(history_error)
+elif not history_data:
+    st.info("Chưa có đơn hàng nào được lưu trên Supabase.")
+else:
+    history_df = pd.DataFrame([
+        {
+            "Mã hóa đơn": row.get("order_code", ""),
+            "Thời gian": row.get("order_time") or row.get("created_at", ""),
+            "Khách hàng": row.get("customer_name", ""),
+            "Bàn": row.get("table_number", ""),
+            "Thanh toán": row.get("payment_method", ""),
+            "Tổng tiền": money(row.get("total", 0)),
+        }
+        for row in history_data
+    ])
+    st.dataframe(history_df, use_container_width=True, hide_index=True)
+
+    with st.expander("🔎 Xem chi tiết một hóa đơn đã lưu"):
+        order_codes = [row.get("order_code", "") for row in history_data if row.get("order_code")]
+        if order_codes:
+            selected_order_code = st.selectbox(
+                "Chọn mã hóa đơn", order_codes, key="history_order_detail_select"
+            )
+            selected_order = next(
+                row for row in history_data if row.get("order_code") == selected_order_code
+            )
+            st.write(f"**Khách hàng:** {selected_order.get('customer_name', 'Khách lẻ')}")
+            st.write(f"**Bàn:** {selected_order.get('table_number', '')}")
+            st.write(f"**Phương thức thanh toán:** {selected_order.get('payment_method', '')}")
+
+            saved_items = selected_order.get("items") or []
+            if saved_items:
+                detail_df = pd.DataFrame([
+                    {
+                        "Tên món": item.get("name", ""),
+                        "Tùy chọn": item.get("options", ""),
+                        "Đơn giá": money(item.get("price", 0)),
+                        "Số lượng": item.get("quantity", 0),
+                        "Thành tiền": money(item.get("total", 0)),
+                    }
+                    for item in saved_items
+                ])
+                st.dataframe(detail_df, use_container_width=True, hide_index=True)
+
+            st.markdown(
+                f'<div class="total"><p>TỔNG CỘNG</p>'
+                f'<h2>{money(selected_order.get("total", 0))}</h2></div>',
+                unsafe_allow_html=True
+            )
+
 # FOOTER
 # ==============================
 
