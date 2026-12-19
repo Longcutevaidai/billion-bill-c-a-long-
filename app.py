@@ -24,49 +24,86 @@ st.set_page_config(
 
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&display=swap');
 
 html, body, [class*="css"] {
     font-family: 'Be Vietnam Pro', sans-serif;
     color: #261812;
 }
 
+/* Nền có chiều sâu ấm, bớt đơn sắc */
 .stApp {
-    background-color: #FFF9F0;
+    background-color: #FDF6EC;
+    background-image:
+        radial-gradient(circle at 12% 8%, rgba(217, 83, 47, 0.08) 0%, transparent 38%),
+        radial-gradient(circle at 88% 18%, rgba(180, 120, 55, 0.08) 0%, transparent 40%),
+        radial-gradient(rgba(158, 42, 28, 0.06) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 24px 24px;
     color: #261812;
 }
 
-/* Header có ảnh lồng + lớp phủ giữ chữ trắng sắc nét */
+/* Banner to, ảnh tô mì rõ nét + viền vintage nhẹ */
 .main-title {
     position: relative;
+    min-height: 290px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
     background:
-        linear-gradient(120deg, rgba(62, 14, 10, 0.80), rgba(158, 42, 28, 0.68)),
-        url("https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=1600&q=80") center / cover no-repeat;
-    padding: 40px 28px;
-    border-radius: 18px;
+        linear-gradient(180deg, rgba(28, 9, 6, 0.42) 0%, rgba(74, 18, 12, 0.62) 55%, rgba(28, 9, 6, 0.78) 100%),
+        url("https://images.unsplash.com/photo-1617093727343-374698b1b08d?auto=format&fit=crop&w=1800&q=85") center 48% / cover no-repeat;
+    padding: 48px 32px;
+    border-radius: 22px;
     color: #FFFFFF;
     text-align: center;
-    margin-bottom: 24px;
-    border: 1px solid rgba(255, 232, 214, 0.35);
-    box-shadow: 0 10px 26px rgba(66, 24, 14, 0.22);
+    margin-bottom: 26px;
+    border: 2px solid rgba(255, 224, 194, 0.55);
+    box-shadow: 0 14px 32px rgba(66, 24, 14, 0.24);
     overflow: hidden;
 }
 
+.main-title::before {
+    content: "";
+    position: absolute;
+    inset: 10px;
+    border: 1px dashed rgba(255, 236, 214, 0.38);
+    border-radius: 16px;
+    pointer-events: none;
+}
+
+.main-title .badge {
+    display: inline-block;
+    background: rgba(158, 42, 28, 0.85);
+    border: 1px solid rgba(255, 228, 198, 0.6);
+    color: #FFF6EC !important;
+    -webkit-text-fill-color: #FFF6EC !important;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1.6px;
+    text-transform: uppercase;
+    padding: 5px 14px;
+    border-radius: 999px;
+    margin-bottom: 12px;
+}
+
 .main-title h1 {
-    font-size: 38px;
-    font-weight: 800;
-    margin: 0 0 8px 0;
+    font-size: 54px;
+    font-weight: 900;
+    line-height: 1.12;
+    margin: 0 0 10px 0;
     color: #FFFFFF !important;
     -webkit-text-fill-color: #FFFFFF !important;
-    text-shadow: 0 3px 12px rgba(0, 0, 0, 0.55);
+    text-shadow: 0 4px 18px rgba(0, 0, 0, 0.75);
 }
 
 .main-title p {
-    font-size: 15px;
+    font-size: 17px;
+    font-weight: 600;
     margin: 3px 0;
-    color: #FFF6EE !important;
-    -webkit-text-fill-color: #FFF6EE !important;
-    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+    color: #FFF8F2 !important;
+    -webkit-text-fill-color: #FFF8F2 !important;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
 }
 
 /* Tiêu đề từng khu vực */
@@ -88,26 +125,33 @@ label, .stMarkdown, .stMarkdown p, .stMarkdown span, .stMarkdown li {
     font-weight: 500;
 }
 
-/* Ô nhập liệu, selectbox, multiselect, number_input */
+/* Ô nhập liệu, selectbox, multiselect, number_input sáng đồng bộ */
 div[data-baseweb="select"] > div,
 div[data-baseweb="input"] > div,
+div[data-testid="stTextInput"] > div > div,
 div[data-testid="stNumberInput"] input {
     background-color: #FFFFFF !important;
     color: #261812 !important;
-    border-color: #DFC7AE !important;
+    border-color: #D8BE9F !important;
     border-radius: 10px !important;
 }
 
 div[data-baseweb="select"] span,
 div[data-baseweb="input"] input,
+div[data-testid="stTextInput"] input,
 div[data-testid="stNumberInput"] input {
     color: #261812 !important;
     -webkit-text-fill-color: #261812 !important;
 }
 
-div[data-baseweb="input"] input::placeholder {
+div[data-baseweb="input"] input::placeholder,
+div[data-testid="stTextInput"] input::placeholder {
     color: #8E766B !important;
     -webkit-text-fill-color: #8E766B !important;
+}
+
+div[data-baseweb="select"] svg {
+    fill: #261812 !important;
 }
 
 /* Tag trong multiselect */
@@ -150,12 +194,12 @@ ul[role="listbox"] li:hover {
 
 /* Khung tùy chọn món */
 .customizer-box {
-    background: #FFFFFF;
-    border: 1px solid #EAD6C0;
+    background: rgba(255, 255, 255, 0.96);
+    border: 1px solid #E5CCB0;
     border-radius: 16px;
     padding: 18px 20px;
     margin-bottom: 18px;
-    box-shadow: 0 4px 14px rgba(66, 35, 18, 0.05);
+    box-shadow: 0 6px 18px rgba(66, 35, 18, 0.06);
 }
 
 .price-preview {
@@ -338,6 +382,16 @@ div[data-testid="stAlert"] * {
 
 hr {
     border-color: #E5D1BC;
+}
+
+@media (max-width: 768px) {
+    .main-title {
+        min-height: 220px;
+        padding: 32px 18px;
+    }
+    .main-title h1 {
+        font-size: 34px;
+    }
 }
 </style>
 """, unsafe_allow_html=True)
@@ -611,6 +665,7 @@ def ask_gemini_chatbot(prompt_text: str, api_key: str, system_instruction: str) 
 
 st.markdown("""
 <div class="main-title">
+    <div class="badge">Quán Mì Gia Truyền • TP. Hồ Chí Minh</div>
     <h1>🍜 MÌ NGON NHƯ CHỦ</h1>
     <p>Ngon từng sợi mì - Trọn vị yêu thương</p>
     <p>HỆ THỐNG QUẢN LÝ ĐƠN HÀNG & THANH TOÁN</p>
