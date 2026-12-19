@@ -79,7 +79,7 @@ label, .stMarkdown, .stMarkdown p, .stMarkdown span, .stMarkdown li {
     font-weight: 500;
 }
 
-/* Ô nhập liệu, selectbox, number_input */
+/* Ô nhập liệu, selectbox, multiselect, number_input */
 div[data-baseweb="select"] > div,
 div[data-baseweb="input"] > div,
 div[data-testid="stNumberInput"] input {
@@ -99,6 +99,19 @@ div[data-testid="stNumberInput"] input {
 div[data-baseweb="input"] input::placeholder {
     color: #8E766B !important;
     -webkit-text-fill-color: #8E766B !important;
+}
+
+/* Tag trong multiselect */
+span[data-baseweb="tag"] {
+    background-color: #FCE9DF !important;
+    color: #9E2A1C !important;
+    border: 1px solid #E5B9A4 !important;
+}
+
+span[data-baseweb="tag"] span,
+span[data-baseweb="tag"] svg {
+    color: #9E2A1C !important;
+    fill: #9E2A1C !important;
 }
 
 /* Nút +/- của number_input */
@@ -124,6 +137,34 @@ ul[role="listbox"] li {
 
 ul[role="listbox"] li:hover {
     background-color: #FDECE2 !important;
+}
+
+/* Khung tùy chọn món */
+.customizer-box {
+    background: #FFFFFF;
+    border: 1px solid #EAD6C0;
+    border-radius: 16px;
+    padding: 18px 20px;
+    margin-bottom: 18px;
+    box-shadow: 0 4px 14px rgba(66, 35, 18, 0.05);
+}
+
+.price-preview {
+    background: #FFF2E7;
+    border-left: 4px solid #B33020;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: 700;
+    color: #261812 !important;
+    margin: 6px 0;
+}
+
+.total-preview {
+    font-size: 20px;
+    font-weight: 800;
+    color: #B33020 !important;
+    margin: 8px 0 14px 0;
 }
 
 /* Nút bấm chính */
@@ -291,7 +332,7 @@ hr {
 """, unsafe_allow_html=True)
 
 # ==============================
-# DỮ LIỆU THỰC ĐƠN
+# DỮ LIỆU THỰC ĐƠN & TÙY CHỌN
 # ==============================
 
 MENU = [
@@ -353,12 +394,28 @@ MENU = [
     }
 ]
 
+SIZE_EXTRA = {
+    "Nhỏ (S)": 0,
+    "Vừa (M)": 5000,
+    "Lớn (L)": 12000
+}
+
+SPICE_LEVELS = ["Không cay", "Cay nhẹ", "Cay vừa", "Cay nhiều"]
+
+TOPPING_PRICES = {
+    "Trứng lòng đào": 10000,
+    "Bò viên thêm": 15000,
+    "Hải sản thêm": 20000,
+    "Thêm mì": 10000,
+    "Hành phi & rau": 5000
+}
+
 # ==============================
 # KHỞI TẠO SESSION
 # ==============================
 
 if "cart" not in st.session_state:
-    st.session_state.cart = {}
+    st.session_state.cart = []
 
 if "receipt" not in st.session_state:
     st.session_state.receipt = None
@@ -366,11 +423,14 @@ if "receipt" not in st.session_state:
 if "orders" not in st.session_state:
     st.session_state.orders = []
 
+if "custom_reset" not in st.session_state:
+    st.session_state.custom_reset = 0
+
 if "chat_messages" not in st.session_state:
     st.session_state.chat_messages = [
         {
             "role": "assistant",
-            "content": "Xin chào! Tôi là trợ lý ảo của **MÌ NGON NHƯ CHỦ**. Bạn cần gợi ý món, tính combo theo ngân sách hay kiểm tra giỏ hàng?"
+            "content": "Xin chào! Tôi là trợ lý ảo của **MÌ NGON NHƯ CHỦ**. Bạn cần gợi ý món, chọn size/topping, tính combo hay kiểm tra hóa đơn?"
         }
     ]
 
@@ -379,18 +439,71 @@ def money(value: int | float) -> str:
     return f"{value:,.0f} VNĐ".replace(",", ".")
 
 
-def add_to_cart(item: dict, quantity: int, qty_key: str):
-    item_id = item["id"]
-    if item_id in st.session_state.cart:
-        st.session_state.cart[item_id]["quantity"] += quantity
-    else:
-        st.session_state.cart[item_id] = {
-            "name": item["name"],
-            "price": item["price"],
-            "quantity": quantity
-        }
-    st.session_state[qty_key] = 1
-    st.toast(f"Đã thêm {quantity} x {item['name']} vào giỏ hàng!")
+def format_option_summary(entry: dict) -> str:
+    parts = [entry["size"], f"Cay: {entry['spice']}"]
+    if entry["toppings"]:
+        parts.append("Topping: " + ", ".join(entry["toppings"]))
+    if entry["note"]:
+        parts.append(f"Ghi chú: {entry['note']}")
+    return " | ".join(parts)
+
+
+def add_customized_to_cart(
+    item: dict,
+    size: str,
+    spice: str,
+    toppings: list[str],
+    note: str,
+    quantity: int
+):
+    qty = max(1, int(quantity))
+    is_drink = item["category"] == "Đồ uống"
+    effective_size = size if not is_drink else "Chuẩn"
+    effective_spice = spice if not is_drink else "Không cay"
+    effective_toppings = sorted(toppings) if not is_drink else []
+    clean_note = note.strip()
+
+    size_fee = 0 if is_drink else SIZE_EXTRA.get(size, 0)
+    topping_fee = 0 if is_drink else sum(TOPPING_PRICES.get(t, 0) for t in effective_toppings)
+    unit_price = item["price"] + size_fee + topping_fee
+
+    for existing in st.session_state.cart:
+        if (
+            existing["id"] == item["id"]
+            and existing["size"] == effective_size
+            and existing["spice"] == effective_spice
+            and existing["toppings"] == effective_toppings
+            and existing["note"] == clean_note
+        ):
+            existing["quantity"] += qty
+            st.session_state.custom_reset += 1
+            st.toast(f"Đã cộng thêm {qty} x {item['name']} vào hóa đơn!")
+            return
+
+    st.session_state.cart.append({
+        "id": item["id"],
+        "name": item["name"],
+        "category": item["category"],
+        "size": effective_size,
+        "spice": effective_spice,
+        "toppings": effective_toppings,
+        "note": clean_note,
+        "unit_price": unit_price,
+        "quantity": qty
+    })
+    st.session_state.custom_reset += 1
+    st.toast(f"Đã thêm {qty} x {item['name']} vào hóa đơn!")
+
+
+def add_quick_to_cart(item: dict, quantity: int):
+    add_customized_to_cart(
+        item=item,
+        size="Nhỏ (S)",
+        spice="Cay vừa",
+        toppings=[],
+        note="",
+        quantity=quantity
+    )
 
 
 def build_restaurant_context(table_num: str, cust_name: str, pay_method: str) -> str:
@@ -398,24 +511,27 @@ def build_restaurant_context(table_num: str, cust_name: str, pay_method: str) ->
         f"- #{m['id']} {m['name']} ({m['category']}): {money(m['price'])}"
         for m in MENU
     ]
+    size_lines = [f"- {k}: +{money(v)}" for k, v in SIZE_EXTRA.items()]
+    topping_lines = [f"- {k}: +{money(v)}" for k, v in TOPPING_PRICES.items()]
+
     if st.session_state.cart:
         cart_lines = []
         cart_sum = 0
-        for item in st.session_state.cart.values():
-            line_total = item["price"] * item["quantity"]
+        for entry in st.session_state.cart:
+            line_total = entry["unit_price"] * entry["quantity"]
             cart_sum += line_total
             cart_lines.append(
-                f"- {item['name']} x{item['quantity']} = {money(line_total)}"
+                f"- {entry['name']} x{entry['quantity']} ({format_option_summary(entry)}) = {money(line_total)}"
             )
-        cart_summary = "\n".join(cart_lines) + f"\nTổng giỏ hàng hiện tại: {money(cart_sum)}"
+        cart_summary = "\n".join(cart_lines) + f"\nTổng hóa đơn tạm tính: {money(cart_sum)}"
     else:
-        cart_summary = "Giỏ hàng hiện đang trống."
+        cart_summary = "Hóa đơn hiện đang trống."
 
     receipt_summary = "Chưa có hóa đơn thanh toán nào gần đây."
     if st.session_state.receipt:
         r = st.session_state.receipt
         receipt_summary = (
-            f"Mã {r['code']}, Bàn {r['table']}, Khách: {r['customer']}, "
+            f"Mã {r['code']}, {r['table']}, Khách: {r['customer']}, "
             f"Thanh toán: {r['payment']}, Tổng: {money(r['total'])}"
         )
 
@@ -426,12 +542,18 @@ Hãy trả lời ngắn gọn, thân thiện, rõ ràng bằng tiếng Việt. C
 THỰC ĐƠN HIỆN TẠI:
 {chr(10).join(menu_lines)}
 
+PHỤ THU SIZE:
+{chr(10).join(size_lines)}
+
+TOPPING THÊM:
+{chr(10).join(topping_lines)}
+
 THÔNG TIN ĐƠN ĐANG CHỌN:
 - Bàn: {table_num}
 - Khách hàng: {cust_name.strip() or "Khách lẻ"}
 - Phương thức thanh toán: {pay_method}
 
-GIỎ HÀNG HIỆN TẠI:
+HÓA ĐƠN TẠM TÍNH:
 {cart_summary}
 
 HÓA ĐƠN GẦN NHẤT:
@@ -502,12 +624,96 @@ with c3:
 st.divider()
 
 # ==============================
-# BỐ CỤC CHÍNH: THỰC ĐƠN + GIỎ HÀNG (TRÁI) & CHATBOT GEMINI (PHẢI)
+# BỐ CỤC CHÍNH: ĐẶT MÓN + HÓA ĐƠN (TRÁI) & CHATBOT GEMINI (PHẢI)
 # ==============================
 
 main_col, chat_col = st.columns([2.2, 1.0], gap="large")
 
 with main_col:
+    # --- CHỌN MÓN & TÙY CHỌN (PHONG CÁCH TÙY CHỌN CHI TIẾT) ---
+    st.markdown('<div class="section-title">🎛️ Chọn món & Tùy chọn</div>', unsafe_allow_html=True)
+    r_tag = st.session_state.custom_reset
+
+    st.markdown('<div class="customizer-box">', unsafe_allow_html=True)
+    opt_c1, opt_c2 = st.columns([2.2, 1.0])
+
+    with opt_c1:
+        selected_dish_name = st.selectbox(
+            "Loại món:",
+            [m["name"] for m in MENU],
+            key=f"opt_dish_{r_tag}"
+        )
+    with opt_c2:
+        opt_qty = st.number_input(
+            "Số lượng:",
+            min_value=1,
+            max_value=50,
+            value=1,
+            step=1,
+            key=f"opt_qty_{r_tag}"
+        )
+
+    selected_dish = next(m for m in MENU if m["name"] == selected_dish_name)
+    is_drink = selected_dish["category"] == "Đồ uống"
+
+    opt_s1, opt_s2, opt_s3 = st.columns(3)
+    with opt_s1:
+        opt_size = st.selectbox(
+            "Size:",
+            list(SIZE_EXTRA.keys()),
+            disabled=is_drink,
+            key=f"opt_size_{r_tag}"
+        )
+    with opt_s2:
+        opt_spice = st.selectbox(
+            "Mức cay:",
+            SPICE_LEVELS,
+            index=2,
+            disabled=is_drink,
+            key=f"opt_spice_{r_tag}"
+        )
+    with opt_s3:
+        opt_note = st.text_input(
+            "Ghi chú:",
+            placeholder="Ví dụ: ít hành, thêm nước...",
+            key=f"opt_note_{r_tag}"
+        )
+
+    opt_toppings = st.multiselect(
+        "Loại Topping:",
+        options=list(TOPPING_PRICES.keys()),
+        format_func=lambda t: f"{t} (+{money(TOPPING_PRICES[t])})",
+        disabled=is_drink,
+        key=f"opt_toppings_{r_tag}"
+    )
+
+    unit_price_preview = selected_dish["price"] + (
+        0 if is_drink else SIZE_EXTRA[opt_size] + sum(TOPPING_PRICES[t] for t in opt_toppings)
+    )
+    line_total_preview = unit_price_preview * opt_qty
+
+    st.markdown(
+        f'<div class="price-preview">💡 Đơn giá 1 phần: {money(unit_price_preview)}</div>',
+        unsafe_allow_html=True
+    )
+    st.markdown(
+        f'<div class="total-preview">Thành tiền: {money(line_total_preview)}</div>',
+        unsafe_allow_html=True
+    )
+
+    if st.button("➕ THÊM VÀO HÓA ĐƠN", key="add_customized_btn", use_container_width=True):
+        add_customized_to_cart(
+            item=selected_dish,
+            size=opt_size,
+            spice=opt_spice,
+            toppings=opt_toppings,
+            note=opt_note,
+            quantity=opt_qty
+        )
+        st.rerun()
+    st.markdown('</div>', unsafe_allow_html=True)
+
+    # --- THỰC ĐƠN NHANH ---
     st.markdown('<div class="section-title">🍜 Thực đơn nhà hàng</div>', unsafe_allow_html=True)
 
     categories = ["Tất cả"] + list(dict.fromkeys(item["category"] for item in MENU))
@@ -533,7 +739,11 @@ with main_col:
                     unsafe_allow_html=True
                 )
 
-                qty_key = f"qty_{item['id']}"
+                reset_key = f"qty_reset_{item['id']}"
+                if reset_key not in st.session_state:
+                    st.session_state[reset_key] = 0
+
+                qty_key = f"qty_{item['id']}_{st.session_state[reset_key]}"
                 quantity = st.number_input(
                     "Số lượng",
                     min_value=1,
@@ -544,7 +754,7 @@ with main_col:
                 )
 
                 if st.button("➕ Thêm vào giỏ", key=f"add_{item['id']}", use_container_width=True):
-                    add_to_cart(item, quantity, qty_key)
+                    add_quick_to_cart(item, quantity)
                     st.rerun()
 
                 st.markdown('</div>', unsafe_allow_html=True)
@@ -552,7 +762,7 @@ with main_col:
     st.divider()
 
     # ==============================
-    # GIỎ HÀNG
+    # GIỎ HÀNG / HÓA ĐƠN TẠM TÍNH
     # ==============================
 
     st.markdown('<div class="section-title">🛒 Giỏ hàng của bạn</div>', unsafe_allow_html=True)
@@ -562,32 +772,32 @@ with main_col:
     else:
         subtotal = 0
 
-        for item_id in list(st.session_state.cart.keys()):
-            item = st.session_state.cart[item_id]
-            col1, col2, col3, col4 = st.columns([3, 2, 2, 1])
+        for idx, entry in enumerate(list(st.session_state.cart)):
+            col1, col2, col3, col4 = st.columns([3.5, 1.8, 1.8, 0.9])
 
             with col1:
-                st.write(f"**{item['name']}**")
+                st.write(f"**{entry['name']}**")
+                st.caption(format_option_summary(entry))
 
             with col2:
-                st.write(money(item["price"]))
+                st.write(money(entry["unit_price"]))
 
             with col3:
                 new_quantity = st.number_input(
                     "SL",
                     min_value=1,
                     max_value=50,
-                    value=item["quantity"],
-                    key=f"cart_qty_{item_id}"
+                    value=entry["quantity"],
+                    key=f"cart_qty_{idx}_{entry['id']}"
                 )
-                st.session_state.cart[item_id]["quantity"] = new_quantity
+                st.session_state.cart[idx]["quantity"] = new_quantity
 
             with col4:
-                if st.button("🗑️", key=f"delete_{item_id}"):
-                    del st.session_state.cart[item_id]
+                if st.button("🗑️", key=f"delete_{idx}_{entry['id']}"):
+                    st.session_state.cart.pop(idx)
                     st.rerun()
 
-            item_total = item["price"] * st.session_state.cart[item_id]["quantity"]
+            item_total = entry["unit_price"] * st.session_state.cart[idx]["quantity"]
             subtotal += item_total
             st.caption(f"Thành tiền: {money(item_total)}")
             st.divider()
@@ -612,18 +822,19 @@ with main_col:
             clear_cart = st.button("❌ XÓA GIỎ HÀNG", use_container_width=True)
 
         if clear_cart:
-            st.session_state.cart = {}
+            st.session_state.cart = []
             st.rerun()
 
         if checkout:
             receipt_items = [
                 {
-                    "name": item["name"],
-                    "price": item["price"],
-                    "quantity": item["quantity"],
-                    "total": item["price"] * item["quantity"]
+                    "name": entry["name"],
+                    "options": format_option_summary(entry),
+                    "price": entry["unit_price"],
+                    "quantity": entry["quantity"],
+                    "total": entry["unit_price"] * entry["quantity"]
                 }
-                for item in st.session_state.cart.values()
+                for entry in st.session_state.cart
             ]
             total = sum(item["total"] for item in receipt_items)
             now = datetime.now()
@@ -640,7 +851,7 @@ with main_col:
 
             st.session_state.receipt = receipt_data
             st.session_state.orders.append(receipt_data)
-            st.session_state.cart = {}
+            st.session_state.cart = []
             st.rerun()
 
 with chat_col:
@@ -733,6 +944,7 @@ if st.session_state.receipt:
     bill_df = pd.DataFrame([
         {
             "Tên món": item["name"],
+            "Tùy chọn": item["options"],
             "Đơn giá": money(item["price"]),
             "Số lượng": item["quantity"],
             "Thành tiền": money(item["total"])
@@ -762,7 +974,7 @@ if st.session_state.receipt:
     rows = "".join(
         f"""
         <tr>
-            <td>{html.escape(item['name'])}</td>
+            <td><b>{html.escape(item['name'])}</b><br><small>{html.escape(item['options'])}</small></td>
             <td>{money(item['price'])}</td>
             <td>{item['quantity']}</td>
             <td>{money(item['total'])}</td>
